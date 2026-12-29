@@ -18,6 +18,7 @@ APP_PLATFORM := android-24
 APP_STL := c++_static
 APP_SUPPORT_FLEXIBLE_PAGE_SIZES := true
 
-# This is a library distribution, not the final APK. Preserve symbol tables for
-# the consuming app's ndk.debugSymbolLevel extraction and final stripping.
-APP_STRIP_MODE := none
+# This is a library distribution, not the final APK. Ship stripped release
+# libraries so consuming APKs do not balloon by ~100 MB of debug symbols;
+# the unstripped image stays in obj/local/... for native debugging.
+APP_STRIP_MODE := --strip-all

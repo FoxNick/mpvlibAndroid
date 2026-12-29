@@ -54,7 +54,7 @@ else
 			exit 1
 		fi
 		needed=$(readelf --wide --dynamic "$libs/libplayer.so" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
-		printf >&2 '[%s] dynamic dependencies: %s\n' "$abi" "$(echo "$needed" | tr '\n' ' ')"
+		printf >&2 '[%s] libplayer dynamic dependencies: %s\n' "$abi" "$(echo "$needed" | tr '\n' ' ')"
 		case "$needed" in
 			*libc++_shared.so*)
 				echo >&2 "Error: $abi libplayer.so depends on libc++_shared.so; standalone packaging is broken."
@@ -65,6 +65,27 @@ else
 				exit 1
 				;;
 		esac
+		# The media-info export companion must reuse libplayer's static FFmpeg
+		# through a recorded DT_NEEDED, never carry or dlopen a second FFmpeg.
+		if [ -f "$libs/libmedia_info_export.so" ]; then
+			mi_needed=$(readelf --wide --dynamic "$libs/libmedia_info_export.so" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
+			printf >&2 '[%s] media_info_export dynamic dependencies: %s\n' "$abi" "$(echo "$mi_needed" | tr '\n' ' ')"
+			case "$mi_needed" in
+				*libplayer.so*) ;;
+				*)
+					echo >&2 "Error: $abi libmedia_info_export.so does not depend on libplayer.so."
+					exit 1
+					;;
+			esac
+			case "$mi_needed" in
+				*libffmpeg.so*|*libavcodec.so*|*libc++_shared.so*)
+					echo >&2 "Error: $abi libmedia_info_export.so carries a private FFmpeg/c++ dependency."
+					exit 1
+					;;
+			esac
+		else
+			echo >&2 "Warning: $abi libmedia_info_export.so is missing; media export support omitted."
+		fi
 	done
 fi
 

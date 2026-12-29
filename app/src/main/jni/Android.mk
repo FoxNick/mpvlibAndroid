@@ -55,3 +55,18 @@ LOCAL_LDLIBS    := -llog -latomic -ljnigraphics -ldl $(MPV_STATIC_LIBS)
 LOCAL_LDFLAGS   := -Wl,-Bsymbolic
 
 include $(BUILD_SHARED_LIBRARY)
+
+# Media stream inventory / subtitle-attachment export (from mpvRx). A tiny
+# companion library that carries no FFmpeg code of its own: it declares
+# DT_NEEDED on libplayer.so and every FFmpeg entry point resolves against the
+# static FFmpeg 9.1-fongmi already linked into libplayer.so at load time.
+include $(CLEAR_VARS)
+
+LOCAL_MODULE    := media_info_export
+LOCAL_CFLAGS    := -Werror
+LOCAL_C_INCLUDES := $(PREFIX)/include
+LOCAL_SRC_FILES := media_info_export.c
+LOCAL_SHARED_LIBRARIES := player
+LOCAL_LDLIBS    := -llog
+
+include $(BUILD_SHARED_LIBRARY)

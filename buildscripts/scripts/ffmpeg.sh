@@ -89,6 +89,25 @@ args=(
 	--enable-encoder=mjpeg,png
 	# useful for the `dump-cache` command and mpv audio passthrough
 	--enable-muxer=mov,matroska,mpegts,spdif
+	# Codec slimming for the static single-binary packaging: keep only the
+	# decoders this build needs -- the FongMi profile's own additions and
+	# heavily patched cores (libdav1d, libuavs3d, libarcdav3a, libaribcaption,
+	# the mediacodec hardware decoders, the patched vvc) plus the common
+	# playback set. Everything else is dead .text in a self-contained .so.
+	--disable-decoders
+	--enable-decoder=h264,hevc,vvc,mpeg1video,mpeg2video,mpegvideo,mpeg4,h263,h263i,flv,libuavs3d,libarcdav3a \
+	--enable-decoder=vp8,vp9,av1,libdav1d,theora,vc1,vc1image,wmv1,wmv2,wmv3,wmv3image,msmpeg4v1,msmpeg4v2,msmpeg4v3 \
+	--enable-decoder=mjpeg,mjpegb,png,apng,bmp,wbmp,gif,webp,webp_anim,dpx,dvvideo,prores,prores_raw,mvc1,rawvideo \
+	--enable-decoder=h264_mediacodec,hevc_mediacodec,mpeg2_mediacodec,mpeg4_mediacodec,vp8_mediacodec,vp9_mediacodec,av1_mediacodec \
+	--enable-decoder=aac,aac_latm,mp1,mp2,mp3,mp3adu,mp3on4,flac,opus,vorbis,ac3,ac3_fixed,eac3,dca,truehd,mlp \
+	--enable-decoder=alac,ape,wavpack,tta,amrnb,amrwb,cook,sipr,wmav1,wmav2,wmalossless,wmapro,s302m \
+	--enable-decoder=pcm_alaw,pcm_mulaw,pcm_s16le,pcm_s16be,pcm_s16le_planar,pcm_s16be_planar,pcm_s24le,pcm_s24le_planar \
+	--enable-decoder=pcm_s32le,pcm_s32le_planar,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_s8,pcm_dvd,pcm_bluray \
+	--enable-decoder=adpcm_ima_wav,adpcm_ms,adpcm_ima_qt,adpcm_yamaha,adpcm_swf,adpcm_ima_amv \
+	--enable-decoder=dsd_lsbf,dsd_msbf,dsd_lsbf_planar,dsd_msbf_planar \
+	--enable-decoder=aac_mediacodec,mp3_mediacodec,amrnb_mediacodec,amrwb_mediacodec \
+	--enable-decoder=subrip,ssa,ass,webvtt,movtext,xsub,subviewer,subviewer1,pgssub,dvbsub,libaribcaption,text \
+	--enable-decoder=ccaption,microdvd,jacosub,pjs,realtext,stl,vplayer,mpl2
 )
 ../configure "${args[@]}"
 

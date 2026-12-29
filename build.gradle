@@ -2,6 +2,10 @@
 buildscript {
     ext.kotlin_version = '2.4.21'
     repositories {
+        // Local artifacts first: hosts behind flaky proxies or offline caches
+        // can pre-seed ~/.m2/repository with the large Kotlin compiler jars
+        // that would otherwise stall resolution.
+        mavenLocal()
         // Google Maven first: AGP is only published there, and a 429 from
         // repo.maven.apache.org aborts resolution instead of falling through.
         google()
@@ -22,6 +26,7 @@ buildscript {
 
 allprojects {
     repositories {
+        mavenLocal()
         google()
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         gradlePluginPortal()
