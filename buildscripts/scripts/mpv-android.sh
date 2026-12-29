@@ -65,26 +65,12 @@ else
 				exit 1
 				;;
 		esac
-		# The media-info export companion must reuse libplayer's static FFmpeg
-		# through a recorded DT_NEEDED, never carry or dlopen a second FFmpeg.
-		if [ -f "$libs/libmedia_info_export.so" ]; then
-			mi_needed=$(readelf --wide --dynamic "$libs/libmedia_info_export.so" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
-			printf >&2 '[%s] media_info_export dynamic dependencies: %s\n' "$abi" "$(echo "$mi_needed" | tr '\n' ' ')"
-			case "$mi_needed" in
-				*libplayer.so*) ;;
-				*)
-					echo >&2 "Error: $abi libmedia_info_export.so does not depend on libplayer.so."
-					exit 1
-					;;
-			esac
-			case "$mi_needed" in
-				*libffmpeg.so*|*libavcodec.so*|*libc++_shared.so*)
-					echo >&2 "Error: $abi libmedia_info_export.so carries a private FFmpeg/c++ dependency."
-					exit 1
-					;;
-			esac
-		else
-			echo >&2 "Warning: $abi libmedia_info_export.so is missing; media export support omitted."
+		# Media-info export (from mpvRx) is compiled into libplayer.so itself;
+		# verify its two JNI entry points are exported so the app-side
+		# MediaInfoOps binding resolves against this single binary.
+		if ! llvm-nm -D "$libs/libplayer.so" | grep -q "Java_app_gyrolet_mpvrx_utils_media_MediaInfoOps_nativeListExports"; then
+			echo >&2 "Error: $abi libplayer.so does not export the MediaInfoOps JNI entry points."
+			exit 1
 		fi
 	done
 fi
