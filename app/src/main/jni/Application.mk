@@ -13,7 +13,9 @@ APP_ABI += x86
 endif
 
 APP_PLATFORM := android-24
-APP_STL := c++_shared
+# Standalone single-binary packaging: statically link libc++ so no
+# libc++_shared.so has to ship alongside the player library.
+APP_STL := c++_static
 APP_SUPPORT_FLEXIBLE_PAGE_SIZES := true
 
 # This is a library distribution, not the final APK. Preserve symbol tables for

@@ -16,7 +16,7 @@ esac
 
 packaged_prefixes=()
 for prefix in armv7l arm64 x86 x86_64; do
-	[ -f "buildscripts/prefix/$prefix/lib/libmpv.so" ] && packaged_prefixes+=("$prefix")
+	[ -f "buildscripts/prefix/$prefix/lib/libmpv.a" ] && packaged_prefixes+=("$prefix")
 done
 if [ ${#packaged_prefixes[@]} -eq 0 ]; then
 	echo "No packaged ABI prefixes were found." >&2
@@ -128,7 +128,10 @@ require_version "Android NDK" "$NDK_VERSION"
 
 # Get the build date from mpv's compiled object file.
 DATE=unknown
-OBJ_FILE="buildscripts/deps/mpv/_build$1/libmpv.so.p/common_version.c.o"
+# Meson names the target directory after the produced artifact: libmpv.a.p for
+# static libmpv builds, libmpv.so.p for historical shared builds.
+OBJ_FILE="buildscripts/deps/mpv/_build$1/libmpv.a.p/common_version.c.o"
+[ -f "$OBJ_FILE" ] || OBJ_FILE="buildscripts/deps/mpv/_build$1/libmpv.so.p/common_version.c.o"
 if [ -f "$OBJ_FILE" ]; then
 	RODATA_SECTION=$(readelf "$OBJ_FILE" -S 2>/dev/null | grep .rodata || true)
 	if [ -n "$RODATA_SECTION" ]; then

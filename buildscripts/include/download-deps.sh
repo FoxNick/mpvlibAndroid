@@ -95,8 +95,11 @@ if [ ! -d dav1d ]; then
 			"${DAV1D_GIT_URL:-https://github.com/videolan/dav1d}" \
 			"$DAV1D_GIT_COMMIT" dav1d
 	else
-		git clone --branch "$v_ci_dav1d" \
-			"${DAV1D_GIT_URL:-https://github.com/videolan/dav1d}" dav1d
+		# The pin is a bare commit SHA, not a branch or tag, so plain
+		# `git clone --branch` cannot resolve it; fetch the commit directly.
+		clone_ci_commit \
+			"${DAV1D_GIT_URL:-https://github.com/videolan/dav1d}" \
+			"$v_ci_dav1d" dav1d
 	fi
 fi
 
@@ -311,8 +314,11 @@ if [ ! -d libass ]; then
 			"${LIBASS_GIT_URL:-https://github.com/libass/libass}" \
 			"$LIBASS_GIT_COMMIT" libass
 	else
-		git clone --branch "$v_ci_libass" \
-			"${LIBASS_GIT_URL:-https://github.com/libass/libass}" libass
+		# The pin is a bare commit SHA, not a branch or tag, so plain
+		# `git clone --branch` cannot resolve it; fetch the commit directly.
+		clone_ci_commit \
+			"${LIBASS_GIT_URL:-https://github.com/libass/libass}" \
+			"$v_ci_libass" libass
 	fi
 fi
 if [ "$IN_CI" -eq 1 ]; then
@@ -412,6 +418,14 @@ if [[ "$scope" == all ]]; then
 		else
 			git clone "$MPV_GIT_URL" mpv
 		fi
+	fi
+	# The patch stack in buildscripts/patches targets the pinned commit, not
+	# the moving branch tip; match the CI checkout for reproducible builds.
+	if ! git -C mpv rev-parse --verify 'HEAD^{commit}' >/dev/null 2>&1 || \
+		[ "$(git -C mpv rev-parse HEAD)" != "$v_ci_mpv" ]; then
+		git -C mpv fetch -q --depth=1 origin "$v_ci_mpv" &&
+			git -C mpv checkout -q --detach FETCH_HEAD &&
+			git -C mpv reset --hard -q "$v_ci_mpv"
 	fi
 fi
 

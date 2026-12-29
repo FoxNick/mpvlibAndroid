@@ -13,23 +13,17 @@ ifeq ($(TARGET_ARCH_ABI),x86)
 PREFIX = $(PREFIX_X86)
 endif
 
-include $(CLEAR_VARS)
-LOCAL_MODULE := libffmpeg
-LOCAL_SRC_FILES := $(PREFIX)/lib/$(LOCAL_MODULE).so
-LOCAL_EXPORT_C_INCLUDES := $(PREFIX)/include
-include $(PREBUILT_SHARED_LIBRARY)
-
-include $(CLEAR_VARS)
-LOCAL_MODULE := libmpv
-LOCAL_SRC_FILES := $(PREFIX)/lib/libmpv.so
-LOCAL_EXPORT_C_INCLUDES := $(PREFIX)/include
-include $(PREBUILT_SHARED_LIBRARY)
-
+# Fully self-contained player binary: mpv, FFmpeg and every other third-party
+# dependency are linked from the static archives in $(PREFIX)/lib into this one
+# shared library. Only Android system libraries stay dynamic -- bionic libc is
+# never statically linked, so getaddrinfo keeps resolving DNS through the
+# system resolver.
 include $(CLEAR_VARS)
 
-LOCAL_MODULE    := libplayer
+LOCAL_MODULE    := player
 LOCAL_CFLAGS    := -Werror
 LOCAL_CPPFLAGS  += -std=c++11
+LOCAL_C_INCLUDES := $(PREFIX)/include
 LOCAL_SRC_FILES := \
 	main.cpp \
 	stream.cpp \
@@ -42,7 +36,22 @@ LOCAL_SRC_FILES := \
 	audio_pcm.cpp \
 	node.cpp \
 	thumbnail.cpp
-LOCAL_LDLIBS    := -llog -latomic -ljnigraphics -ldl
-LOCAL_SHARED_LIBRARIES := ffmpeg mpv
+
+# pkg-config --static expands mpv's Requires transitively (FFmpeg, libass,
+# libplacebo, luajit, mbedtls, curl, ...), keeping the archives in the correct
+# link order. The .pc files hardcode prefix=/usr/local, so remap it to the
+# real prefix instead of using PKG_CONFIG_SYSROOT_DIR (which mangles the
+# absolute archive paths meson embedded for iconv). Static c++ comes from
+# APP_STL=c++_static, so the pkg-config leftovers referencing a shared or
+# host c++ runtime (-lc++_shared, -lc++), the executable-only -Wl,-E export
+# flag, and the stale host -L/usr/local/lib are filtered out by exact token.
+MPV_STATIC_LIBS := $(shell PKG_CONFIG_LIBDIR="$(PREFIX)/lib/pkgconfig" pkg-config --static --define-variable=prefix=$(PREFIX) --libs mpv | tr ' ' '\n' | grep -vxF -e '-lc++_shared' -e '-lc++' -e '-lc' -e '-lunwind' -e '-Wl,-E' -e '-pthread' -e '-L/usr/local/lib' | tr '\n' ' ')
+
+LOCAL_LDLIBS    := -llog -latomic -ljnigraphics -ldl $(MPV_STATIC_LIBS)
+
+# FFmpeg's ARM64 assembly references cross-object global tables with direct
+# adrp+add relocations; binding the shared library's own globals internally
+# makes those relocations legal (same approach as FFmpeg's own shared build).
+LOCAL_LDFLAGS   := -Wl,-Bsymbolic
 
 include $(BUILD_SHARED_LIBRARY)

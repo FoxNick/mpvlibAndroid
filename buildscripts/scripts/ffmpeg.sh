@@ -45,8 +45,16 @@ if [ ! -f "$av3a_source/CMakeLists.txt" ]; then
 	exit 1
 fi
 # CMake FetchContent clones Eigen from gitlab.com, which intermittently rejects requests under load.
+av3a_cmake_args=(-DBUILD_SHARED_LIBS=OFF)
+# FetchContent (boost tarball, libear + submodules) can be very slow through
+# some proxies; prefer pre-staged sources under sources/ when present so the
+# configure step stays fully offline and deterministic.
+[ -d "$DIR/sources/boost_1_87_0-src" ] && \
+	av3a_cmake_args+=(-DFETCHCONTENT_SOURCE_DIR_ARCDAV3A_BOOST="$DIR/sources/boost_1_87_0-src")
+[ -d "$DIR/sources/libear" ] && \
+	av3a_cmake_args+=(-DFETCHCONTENT_SOURCE_DIR_ARCDAV3A_EAR="$DIR/sources/libear")
 for attempt in 1 2 3 4 5; do
-	if android_cmake_setup "$av3a_source" "$av3a_build" -DBUILD_SHARED_LIBS=OFF; then
+	if android_cmake_setup "$av3a_source" "$av3a_build" "${av3a_cmake_args[@]}"; then
 		break
 	fi
 	if [ "$attempt" -eq 5 ]; then
@@ -69,7 +77,7 @@ args=(
 	--extra-cflags="-I$prefix_dir/include $cpuflags" --extra-ldflags="-L$prefix_dir/lib"
 
 	--enable-{jni,mediacodec,mbedtls,libdav1d,libxml2,libmysofa,libaribcaption,libarcdav3a,libuavs3d} --disable-vulkan
-	--enable-{static,shared,pic,gpl,version3}
+	--enable-{static,pic,gpl,version3} --disable-shared
 
 	# disable unneeded parts
 	--disable-{stripping,doc,programs}
@@ -86,11 +94,3 @@ args=(
 
 make -j$cores
 make DESTDIR="$prefix_dir" install
-
-# Keep the individual shared builds as the exact public symbol/version reference.
-# Only the aggregate library is installed for mpv and the Media3 consumers.
-pkg-config --libs --static libavdevice libavfilter libavformat libavcodec \
-	libswresample libswscale libavutil > ffmpeg-shared.libs
-python3 ../../../include/ffmpeg-shared.py link --build-dir "$PWD" \
-	--prefix "$prefix_dir" --cxx "$CXX" --ldflags="$LDFLAGS" \
-	--libs-file ffmpeg-shared.libs

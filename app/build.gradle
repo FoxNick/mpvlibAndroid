@@ -44,6 +44,15 @@ android {
     tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile) {
         kotlinOptions.jvmTarget = JavaVersion.VERSION_17.toString()
     }
+
+    // ndk-build is driven by buildscripts/buildall.sh and drops the built
+    // libraries into src/main/libs; AGP 9 no longer scans that legacy layout
+    // implicitly.
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['src/main/libs']
+        }
+    }
 }
 
 dependencies {

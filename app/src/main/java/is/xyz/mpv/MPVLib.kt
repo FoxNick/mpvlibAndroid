@@ -16,7 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
 @Suppress("unused")
 object MPVLib {
     init {
-        val libs = arrayOf("mpv", "player")
+        // Single self-contained native binary: mpv and FFmpeg are statically
+        // linked into libplayer.so, so only "player" is loaded.
+        val libs = arrayOf("player")
         for (lib in libs) {
             System.loadLibrary(lib)
         }

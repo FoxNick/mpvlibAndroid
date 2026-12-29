@@ -9,15 +9,20 @@
 
 if [ "$os" == "linux" ]; then
 	if [ $IN_CI -eq 0 ]; then
+		# Work unattended: -y plus a noninteractive frontend keep the setup
+		# usable in containers and CI where there is no TTY to answer apt.
+		sudo_cmd=""
+		[ "$(id -u)" -ne 0 ] && sudo_cmd="sudo"
 		if hash yum &>/dev/null; then
-			sudo yum install autoconf pkgconfig libtool ninja-build \
+			$sudo_cmd yum install -y autoconf pkgconfig libtool ninja-build \
 							cmake patch ant unzip wget meson python3 gperf nasm \
 							glibc-devel.i686 libgcc.i686
 		elif apt-get -v &>/dev/null; then
-			sudo apt-get install autoconf pkg-config libtool ninja-build \
-							cmake patch ant unzip wget meson python3 gperf nasm \
+			$sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+							autoconf pkg-config libtool ninja-build \
+							cmake patch ant unzip wget python3 gperf nasm \
 							gcc-multilib libc6-dev-i386
-			sudo pip3 install --break-system-packages meson
+			$sudo_cmd pip3 install --break-system-packages meson
 		else
 			echo "Note: dependencies were not installed, you have to do that manually."
 		fi

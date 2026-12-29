@@ -90,7 +90,7 @@ git diff --quiet HEAD -- "$motion_core" "$motion_header" LICENSE.LGPL || {
 }
 
 meson setup "$build" --cross-file "$prefix_dir"/crossfile.txt \
-	--default-library shared \
+	--default-library static \
 	-D{iconv,uchardet}=enabled \
 	-D{libarchive,dvdnav}=enabled \
 	-Dlua=luajit \
@@ -107,19 +107,13 @@ if ! grep -Eq '^#define HAVE_CLONE 0$' "$build/config.h"; then
 fi
 
 ninja -C "$build" -j"$cores"
-if [ ! -s "$build/libmpv.so" ]; then
-	echo "Meson did not produce the required shared libmpv: $build/libmpv.so" >&2
+if [ ! -s "$build/libmpv.a" ]; then
+	echo "Meson did not produce the required static libmpv: $build/libmpv.a" >&2
 	exit 1
 fi
 
-if readelf --wide --dyn-syms "$build/libmpv.so" | grep -Eq '[[:space:]]clone@LIBC([[:space:]]|$)'; then
-	echo "Android libmpv still imports clone@LIBC; refusing to package it." >&2
-	exit 1
-fi
-if ! readelf --wide --dyn-syms "$build/libmpv.so" | grep -Eq '[[:space:]]fork@LIBC([[:space:]]|$)'; then
-	echo "Android libmpv does not import fork@LIBC; subprocess fallback is missing." >&2
-	exit 1
-fi
+# clone/fork policy is enforced on the final self-contained libplayer.so in
+# mpv-android.sh; a static archive has no dynamic symbol table to inspect here.
 
 DESTDIR="$prefix_dir" ninja -C "$build" install
 

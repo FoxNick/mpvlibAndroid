@@ -17,10 +17,10 @@ else
 fi
 
 nativeprefix () {
-	if [ -f $BUILD/prefix/$1/lib/libmpv.so ]; then
+	if [ -f $BUILD/prefix/$1/lib/libmpv.a ]; then
 		echo $BUILD/prefix/$1
 	else
-		echo >&2 "Warning: libmpv.so not found in native prefix for $1, support will be omitted"
+		echo >&2 "Warning: libmpv.a not found in native prefix for $1, support will be omitted"
 	fi
 }
 
@@ -42,10 +42,29 @@ else
 	PREFIX32="$prefix32" PREFIX64="$prefix64" PREFIX_X64="$prefix_x64" PREFIX_X86="$prefix_x86" \
 	ndk-build -C app/src/main -j$cores
 
-	for abi in armeabi-v7a arm64-v8a x86_64 x86; do
-		if [ -d "app/src/main/libs/$abi" ]; then
-			python3 "$BUILD/include/ffmpeg-shared.py" verify-package "app/src/main/libs/$abi"
+	for libs in app/src/main/libs/*/; do
+		abi=$(basename "$libs")
+		[ -f "$libs/libplayer.so" ] || continue
+		if readelf --wide --dyn-syms "$libs/libplayer.so" | grep -Eq '[[:space:]]clone@LIBC([[:space:]]|$)'; then
+			echo >&2 "Error: $abi libplayer.so still imports clone@LIBC; refusing to package it."
+			exit 1
 		fi
+		if ! readelf --wide --dyn-syms "$libs/libplayer.so" | grep -Eq '[[:space:]]fork@LIBC([[:space:]]|$)'; then
+			echo >&2 "Error: $abi libplayer.so does not import fork@LIBC; subprocess fallback is missing."
+			exit 1
+		fi
+		needed=$(readelf --wide --dynamic "$libs/libplayer.so" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
+		printf >&2 '[%s] dynamic dependencies: %s\n' "$abi" "$(echo "$needed" | tr '\n' ' ')"
+		case "$needed" in
+			*libc++_shared.so*)
+				echo >&2 "Error: $abi libplayer.so depends on libc++_shared.so; standalone packaging is broken."
+				exit 1
+				;;
+			*libffmpeg.so*)
+				echo >&2 "Error: $abi libplayer.so depends on libffmpeg.so; standalone packaging is broken."
+				exit 1
+				;;
+		esac
 	done
 fi
 
